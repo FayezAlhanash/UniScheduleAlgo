@@ -11,7 +11,6 @@ class Schedule:
     def get_assignments(self):
         return list(self.assignments)
 
-    # التحقق من تعارض الطلاب
     def has_student_conflict(self, lecture, day, start_hour):
 
         end_hour = start_hour + lecture.duration
@@ -36,7 +35,6 @@ class Schedule:
 
         return False
 
-    # التحقق من تكرار المحاضرة
     def is_assigned(self, lecture):
 
         for a in self.assignments:
@@ -46,7 +44,6 @@ class Schedule:
 
         return False
 
-    # التحقق من جميع القيود
     def can_assign(self, lecture, room, day, start_hour):
 
         duration = lecture.duration
@@ -76,7 +73,6 @@ class Schedule:
 
         return True
 
-    # إضافة المحاضرة وحجز الموارد
     def add_assignment(self, lecture, room, day, start_hour):
 
         if not self.can_assign(lecture, room, day, start_hour):
@@ -98,7 +94,6 @@ class Schedule:
 
         return True
 
-    # حذف آخر تعيين وفك الحجز
     def remove_assignment(self):
 
         if not self.assignments:
@@ -114,7 +109,6 @@ class Schedule:
 
         a.room.unbook(day, start_hour, duration)
 
-    # التحقق من اكتمال الجدول
     def is_complete(self, lectures):
 
         if len(self.assignments) != len(lectures):
@@ -127,7 +121,6 @@ class Schedule:
 
         return True
 
-    # طباعة الجدول
     def print_schedule(self):
 
         days = [
