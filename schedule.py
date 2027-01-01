@@ -11,27 +11,66 @@ class Schedule:
     def get_assignments(self):
         return list(self.assignments)
 
-    def has_student_conflict(self, lecture, day, start_hour):
+    def is_overlap(self, a, day, start_hour, duration):
 
-        end_hour = start_hour + lecture.duration
+        if a.day != day:
+            return False
+
+        end_hour = start_hour + duration
+
+        return (start_hour < a.get_end_hour()
+                and a.start_hour < end_hour)
+
+    def has_teacher_conflict(self, lecture, day, start_hour):
 
         for a in self.assignments:
 
-            if a.day != day:
+            if a.lecture.teacher is not lecture.teacher:
                 continue
 
-            if (start_hour < a.get_end_hour()
-                    and a.start_hour < end_hour):
+            if self.is_overlap(
+                a,
+                day,
+                start_hour,
+                lecture.duration
+            ):
+                return True
 
-                for g1 in lecture.groups:
+        return False
 
-                    for g2 in a.lecture.groups:
+    def has_room_conflict(self, room, day, start_hour, duration):
 
-                        if (g1.year == g2.year
-                                and g1.specialization == g2.specialization
-                                and g1.group_number == g2.group_number):
+        for a in self.assignments:
 
-                            return True
+            if a.room is not room:
+                continue
+
+            if self.is_overlap(a, day, start_hour, duration):
+                return True
+
+        return False
+
+    def has_student_conflict(self, lecture, day, start_hour):
+
+        for a in self.assignments:
+
+            if not self.is_overlap(
+                a,
+                day,
+                start_hour,
+                lecture.duration
+            ):
+                continue
+
+            for g1 in lecture.groups:
+
+                for g2 in a.lecture.groups:
+
+                    if (g1.year == g2.year
+                            and g1.specialization == g2.specialization
+                            and g1.group_number == g2.group_number):
+
+                        return True
 
         return False
 
@@ -51,6 +90,12 @@ class Schedule:
         if duration not in (2, 3):
             return False
 
+        if not 0 <= day < 5:
+            return False
+
+        if start_hour < 0 or start_hour + duration > 9:
+            return False
+
         if self.is_assigned(lecture):
             return False
 
@@ -62,10 +107,18 @@ class Schedule:
                 and room.type != Room.RoomType.LAB):
             return False
 
-        if not lecture.teacher.can_book(day, start_hour, duration):
+        for hour in range(start_hour, start_hour + duration):
+
+            if not lecture.teacher.is_available(day, hour):
+                return False
+
+            if not room.is_available(day, hour):
+                return False
+
+        if self.has_teacher_conflict(lecture, day, start_hour):
             return False
 
-        if not room.can_book(day, start_hour, duration):
+        if self.has_room_conflict(room, day, start_hour, duration):
             return False
 
         if self.has_student_conflict(lecture, day, start_hour):
@@ -76,16 +129,6 @@ class Schedule:
     def add_assignment(self, lecture, room, day, start_hour):
 
         if not self.can_assign(lecture, room, day, start_hour):
-            return False
-
-        duration = lecture.duration
-
-        if not lecture.teacher.book(day, start_hour, duration):
-            return False
-
-        if not room.book(day, start_hour, duration):
-
-            lecture.teacher.unbook(day, start_hour, duration)
             return False
 
         a = Assignment(lecture, room, day, start_hour)
@@ -99,15 +142,7 @@ class Schedule:
         if not self.assignments:
             return
 
-        a = self.assignments.pop()
-
-        day = a.day
-        start_hour = a.start_hour
-        duration = a.lecture.duration
-
-        a.lecture.teacher.unbook(day, start_hour, duration)
-
-        a.room.unbook(day, start_hour, duration)
+        self.assignments.pop()
 
     def is_complete(self, lectures):
 
