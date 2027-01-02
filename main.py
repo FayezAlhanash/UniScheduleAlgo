@@ -2,9 +2,9 @@ from teacher import Teacher
 from room import Room
 from student_group import StudentGroup
 from lecture import Lecture
-from schedule import Schedule
-
-
+from schedule import Schedule, dfs, dfs_backtracking
+import time
+import tracemalloc
 t1 = Teacher("Ahmad")
 t2 = Teacher("Ali")
 t3 = Teacher("Sara")
@@ -18,18 +18,24 @@ rooms = [r1, r2, lab]
 
 for d in range(5):
     for h in range(9):
+
         for teacher in teachers:
             teacher.set_available(d, h)
 
         for room in rooms:
             room.set_available(d, h)
 
+for d in range(5):
+    for h in range(9):
+        t2.availability[d][h] = False
+
+t2.set_available(0, 0)
+t2.set_available(0, 1)
 
 g1 = StudentGroup(4, StudentGroup.Specialization.AI, 1)
 g2 = StudentGroup(4, StudentGroup.Specialization.AI, 2)
 g3 = StudentGroup(4, StudentGroup.Specialization.SOFTWARE, 1)
 g4 = StudentGroup(4, StudentGroup.Specialization.NETWORKS, 1)
-
 
 l1 = Lecture("AI Search", 2,
              Lecture.LectureType.THEORETICAL,
@@ -54,48 +60,33 @@ l5 = Lecture("Python", 2,
 l6 = Lecture("Python", 2,
              Lecture.LectureType.PRACTICAL,
              t1, [g2])
-
 lectures = [l1, l2, l3, l4, l5, l6]
 
+# 1. Measure execution time
 schedule = Schedule()
+stats = {"generated": 0}
 
-print("Testing Constraints:\n")
+start = time.perf_counter()
+result = dfs(schedule, lectures, rooms, stats)
+elapsed = time.perf_counter() - start
 
-print("Valid assignment:",
-      schedule.add_assignment(l1, r1, 0, 0))
+# 2. Measure memory usage
+schedule2 = Schedule()
+stats2 = {"generated": 0}
 
-print("Duplicate lecture:",
-      schedule.add_assignment(l1, r1, 1, 0))
+tracemalloc.start()
+result2 = dfs(schedule2, lectures, rooms, stats2)
+current, peak = tracemalloc.get_traced_memory()
+tracemalloc.stop()
 
-print("Teacher conflict:",
-      schedule.has_teacher_conflict(l5, 0, 0))
+# 3. Print results
+print(f"Elapsed time: {elapsed:.6f} seconds")
+print(f"Current memory: {current / 10**6:.4f} MB")
+print(f"Peak memory: {peak / 10**6:.4f} MB")
+print(f"States generated: {stats['generated']}")
 
-print("Room conflict:",
-      schedule.has_room_conflict(r1, 0, 0, 2))
-
-print("Student conflict:",
-      schedule.has_student_conflict(l2, 0, 0))
-
-print("Wrong room type:",
-      schedule.can_assign(l5, r2, 1, 0))
-
-print("Outside working hours:",
-      schedule.can_assign(l2, r2, 1, 8))
-
-print("Different student groups:",
-      schedule.add_assignment(l3, r2, 0, 0))
-
-print("Assignments:", len(schedule.assignments))
-
-print("Room conflict:",
-      schedule.has_room_conflict(r2, 0, 0, 2))
-
-print("Teacher conflict:",
-      schedule.has_teacher_conflict(l3, 0, 0))
-
-print("\nSchedule complete:",
-      schedule.is_complete(lectures))
-
-print("\nFinal Schedule:\n")
-
-schedule.print_schedule()
+if result is not None:
+    print("Solution found")
+    result.print_schedule()
+else:
+    print("No solution found")

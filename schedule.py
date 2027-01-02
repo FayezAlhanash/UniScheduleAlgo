@@ -2,7 +2,6 @@ from assignment import Assignment
 from lecture import Lecture
 from room import Room
 
-
 class Schedule:
 
     def __init__(self):
@@ -11,6 +10,40 @@ class Schedule:
     def get_assignments(self):
         return list(self.assignments)
 
+    def copy(self):
+        new_schedule = Schedule()
+        new_schedule.assignments = list(self.assignments)
+        return new_schedule
+
+    def get_all_states(self, lectures, rooms):
+
+        states = []
+
+        for lecture in lectures:
+
+            if self.is_assigned(lecture):
+                continue
+
+            for day in range(5):
+
+                for hour in range(9):
+
+                    for room in rooms:
+
+                        if self.can_assign(lecture, room, day, hour):
+
+                            new_schedule = self.copy()
+
+                            new_schedule.add_assignment(
+                                lecture, room, day, hour
+                            )
+
+                            states.append(new_schedule)
+
+            break
+
+        return states
+
     def is_overlap(self, a, day, start_hour, duration):
 
         if a.day != day:
@@ -18,8 +51,10 @@ class Schedule:
 
         end_hour = start_hour + duration
 
-        return (start_hour < a.get_end_hour()
-                and a.start_hour < end_hour)
+        return (
+            start_hour < a.get_end_hour()
+            and a.start_hour < end_hour
+        )
 
     def has_teacher_conflict(self, lecture, day, start_hour):
 
@@ -66,10 +101,11 @@ class Schedule:
 
                 for g2 in a.lecture.groups:
 
-                    if (g1.year == g2.year
-                            and g1.specialization == g2.specialization
-                            and g1.group_number == g2.group_number):
-
+                    if (
+                        g1.year == g2.year
+                        and g1.specialization == g2.specialization
+                        and g1.group_number == g2.group_number
+                    ):
                         return True
 
         return False
@@ -99,12 +135,16 @@ class Schedule:
         if self.is_assigned(lecture):
             return False
 
-        if (lecture.type == Lecture.LectureType.THEORETICAL
-                and room.type != Room.RoomType.LECTURE_HALL):
+        if (
+            lecture.type == Lecture.LectureType.THEORETICAL
+            and room.type != Room.RoomType.LECTURE_HALL
+        ):
             return False
 
-        if (lecture.type == Lecture.LectureType.PRACTICAL
-                and room.type != Room.RoomType.LAB):
+        if (
+            lecture.type == Lecture.LectureType.PRACTICAL
+            and room.type != Room.RoomType.LAB
+        ):
             return False
 
         for hour in range(start_hour, start_hour + duration):
@@ -187,3 +227,59 @@ class Schedule:
                     f"Specialization: {g.specialization.name} | "
                     f"Group: {g.group_number}"
                 )
+
+# DFS using Stack
+
+def dfs(initial_schedule, lectures, rooms,stats):
+
+    stack = [initial_schedule]
+
+    while stack:
+
+        current = stack.pop()
+
+        if current.is_complete(lectures):
+            return current
+
+        states = current.get_all_states(lectures, rooms)
+
+        for state in states:
+            stack.append(state)
+            stats["generated"] += 1
+
+    return None
+
+# DFS with Backtracking
+def dfs_backtracking(schedule, lectures, rooms,stats):
+
+    if schedule.is_complete(lectures):
+        return schedule
+
+    for lecture in lectures:
+
+        if schedule.is_assigned(lecture):
+            continue
+
+        for day in range(5):
+
+            for hour in range(9):
+
+                for room in rooms:
+
+                    if schedule.add_assignment(
+                        lecture, room, day, hour
+                    ):
+                        stats["generated"] += 1
+
+                        result = dfs_backtracking(
+                            schedule, lectures, rooms, stats
+                        )
+
+                        if result is not None:
+                            return result
+
+                        schedule.remove_assignment()
+
+        break
+
+    return None
